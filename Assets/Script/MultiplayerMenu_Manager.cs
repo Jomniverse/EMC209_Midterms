@@ -135,6 +135,11 @@ public class MultiplayerMenu_Manager : NetworkBehaviour
 
             if (started)
             {
+                if (roomIDText != null)
+                {
+                    RoomID(joinCode);
+                }
+
                 SetStatus("Client started.");
                 HideMenu();
             }
