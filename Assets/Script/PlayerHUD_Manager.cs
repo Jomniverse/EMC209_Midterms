@@ -1,5 +1,3 @@
-using TMPro;
-using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -7,36 +5,48 @@ public class PlayerHUD_Manager : MonoBehaviour
 {
     public static PlayerHUD_Manager instance;
 
-    [Header("Player UI Texts")]
-    public TextMeshProUGUI p1Text;
-    public TextMeshProUGUI p2Text;
+    [Header("Player 1 Mask Image")]
+    [SerializeField]
+    private Image p1MaskImage;
 
-    [Header("Player Progress Sliders")]
-    public Slider p1ProgressSlider;
-    public Slider p2ProgressSlider;
+    [Header("Player 1 Mask Sprites")]
+    [SerializeField]
+    private Sprite[] p1MaskSprites;
 
-    [Header("Result Text")]
-    public TextMeshProUGUI resultText;
+    [Header("Player 2 Mask Image")]
+    [SerializeField]
+    private Image p2MaskImage;
+
+    [Header("Player 2 Mask Sprites")]
+    [SerializeField]
+    private Sprite[] p2MaskSprites;
+
+    private int currentP1MaskIndex;
+    private int currentP2MaskIndex;
 
     private void Awake()
     {
-        instance = this;
-
-        p1Text.gameObject.SetActive(false);
-        p2Text.gameObject.SetActive(false);
-
-        p1ProgressSlider.gameObject.SetActive(false);
-        p2ProgressSlider.gameObject.SetActive(false);
-
-        p1ProgressSlider.maxValue = 50;
-        p2ProgressSlider.maxValue = 50;
-
-        p1ProgressSlider.value = 0;
-        p2ProgressSlider.value = 0;
-
-        if (resultText != null)
+        if (instance == null)
         {
-            resultText.text = "";
+            instance = this;
+        }
+        else if (instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+
+        currentP1MaskIndex = 0;
+        currentP2MaskIndex = 0;
+
+        if (p1MaskImage != null)
+        {
+            p1MaskImage.gameObject.SetActive(false);
+        }
+
+        if (p2MaskImage != null)
+        {
+            p2MaskImage.gameObject.SetActive(false);
         }
     }
 
@@ -44,60 +54,136 @@ public class PlayerHUD_Manager : MonoBehaviour
     {
         if (playerIndex == 0)
         {
-            p1Text.gameObject.SetActive(true);
-            p1ProgressSlider.gameObject.SetActive(true);
-
-            p1Text.text = "P1";
-            p1Text.color = Color.blue;
+            ShowPlayerOneUI();
         }
         else if (playerIndex == 1)
         {
-            p2Text.gameObject.SetActive(true);
-            p2ProgressSlider.gameObject.SetActive(true);
-
-            p2Text.text = "P2";
-            p2Text.color = Color.red;
+            ShowPlayerTwoUI();
         }
     }
 
-    public void UpdateProgressBar(int playerIndex, int progressAmount)
+    private void ShowPlayerOneUI()
+    {
+        if (p1MaskImage == null)
+        {
+            return;
+        }
+
+        p1MaskImage.gameObject.SetActive(true);
+
+        SetPlayerMask(
+            0,
+            currentP1MaskIndex
+        );
+    }
+
+    private void ShowPlayerTwoUI()
+    {
+        if (p2MaskImage == null)
+        {
+            return;
+        }
+
+        p2MaskImage.gameObject.SetActive(true);
+
+        SetPlayerMask(
+            1,
+            currentP2MaskIndex
+        );
+    }
+
+    public void SetPlayerMask(
+        int playerIndex,
+        int maskIndex)
     {
         if (playerIndex == 0)
         {
-            p1ProgressSlider.value = progressAmount;
+            SetPlayerOneMask(maskIndex);
         }
         else if (playerIndex == 1)
         {
-            p2ProgressSlider.value = progressAmount;
+            SetPlayerTwoMask(maskIndex);
         }
     }
 
-    public void ShowWinner(int winnerIndex)
+    private void SetPlayerOneMask(int maskIndex)
     {
-        if (resultText == null)
+        if (p1MaskImage == null)
         {
             return;
         }
 
-        int localPlayerIndex = (int)(NetworkManager.Singleton.LocalClientId % 2);
-
-        if (localPlayerIndex == winnerIndex)
-        {
-            resultText.text = "You win";
-        }
-        else
-        {
-            resultText.text = "You lose";
-        }
-    }
-
-    public void ShowBothLose()
-    {
-        if (resultText == null)
+        if (p1MaskSprites == null ||
+            p1MaskSprites.Length == 0)
         {
             return;
         }
 
-        resultText.text = "You lose";
+        if (maskIndex < 0 ||
+            maskIndex >= p1MaskSprites.Length)
+        {
+            return;
+        }
+
+        Sprite selectedSprite =
+            p1MaskSprites[maskIndex];
+
+        if (selectedSprite == null)
+        {
+            return;
+        }
+
+        currentP1MaskIndex = maskIndex;
+
+        p1MaskImage.sprite = selectedSprite;
+        p1MaskImage.gameObject.SetActive(true);
+    }
+
+    private void SetPlayerTwoMask(int maskIndex)
+    {
+        if (p2MaskImage == null)
+        {
+            return;
+        }
+
+        if (p2MaskSprites == null ||
+            p2MaskSprites.Length == 0)
+        {
+            return;
+        }
+
+        if (maskIndex < 0 ||
+            maskIndex >= p2MaskSprites.Length)
+        {
+            return;
+        }
+
+        Sprite selectedSprite =
+            p2MaskSprites[maskIndex];
+
+        if (selectedSprite == null)
+        {
+            return;
+        }
+
+        currentP2MaskIndex = maskIndex;
+
+        p2MaskImage.sprite = selectedSprite;
+        p2MaskImage.gameObject.SetActive(true);
+    }
+
+    public int GetCurrentMaskIndex(int playerIndex)
+    {
+        if (playerIndex == 0)
+        {
+            return currentP1MaskIndex;
+        }
+
+        if (playerIndex == 1)
+        {
+            return currentP2MaskIndex;
+        }
+
+        return 0;
     }
 }

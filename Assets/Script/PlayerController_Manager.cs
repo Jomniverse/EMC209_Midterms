@@ -1,85 +1,195 @@
-using Unity.Netcode;
 using UnityEngine;
 
-public class PlayerController_Manager : NetworkBehaviour
+[RequireComponent(typeof(CharacterController))]
+public class PlayerController_Manager : MonoBehaviour
 {
-    [SerializeField] float moveSpeed = 5f;
+    [Header("Camera")]
+    [SerializeField] private Transform cameraTransform;
 
-    [SerializeField] float gravity = -9.81f;
-    [SerializeField] float groundedGravity = -2f;
+    [Header("Movement")]
+    [SerializeField] private float walkingSpeed = 2f;
+    [SerializeField] private float runningSpeed = 5f;
+    [SerializeField] private float rotationSpeed = 15f;
 
-    [SerializeField] float jumpForce = 5f;
+    [Header("Jump And Gravity")]
+    [SerializeField] private float gravity = -9.81f;
+    [SerializeField] private float groundedGravity = -2f;
+    [SerializeField] private float jumpForce = 5f;
 
     private CharacterController characterController;
-
     private float verticalVelocity;
+
+    public float verticalMovement;
+    public float horizontalMovement;
+    public float moveAmount;
 
     private void Awake()
     {
-        characterController = GetComponent<CharacterController>();
+        characterController =
+            GetComponent<CharacterController>();
     }
 
-    private void Update()
+    public Vector2 GetCameraRelativeMovementInput(
+        Vector2 rawMovementInput)
     {
-        if (!IsOwner)
+        horizontalMovement = rawMovementInput.x;
+        verticalMovement = rawMovementInput.y;
+
+        moveAmount = Mathf.Clamp01(
+            Mathf.Abs(horizontalMovement) +
+            Mathf.Abs(verticalMovement)
+        );
+
+        if (moveAmount > 0f &&
+            moveAmount <= 0.5f)
+        {
+            moveAmount = 0.5f;
+        }
+        else if (moveAmount > 0.5f)
+        {
+            moveAmount = 1f;
+        }
+
+        FindCamera();
+
+        if (cameraTransform == null)
+        {
+            return rawMovementInput;
+        }
+
+        Vector3 cameraForward =
+            cameraTransform.forward;
+
+        Vector3 cameraRight =
+            cameraTransform.right;
+
+        cameraForward.y = 0f;
+        cameraRight.y = 0f;
+
+        cameraForward.Normalize();
+        cameraRight.Normalize();
+
+        Vector3 moveDirection =
+            cameraForward * verticalMovement +
+            cameraRight * horizontalMovement;
+
+        moveDirection = Vector3.ClampMagnitude(
+            moveDirection,
+            1f
+        );
+
+        return new Vector2(
+            moveDirection.x,
+            moveDirection.z
+        );
+    }
+
+    private void FindCamera()
+    {
+        if (cameraTransform != null)
         {
             return;
         }
 
-        float horizontalInput = Input.GetAxis("Horizontal");
-        float verticalInput = Input.GetAxis("Vertical");
-
-        Vector2 inputDirection =
-            new Vector2(horizontalInput, verticalInput);
-
-        bool jumpPressed = Input.GetButtonDown("Jump");
-
-        if (IsServer)
+        if (Camera.main != null)
         {
-            MovePlayer(inputDirection, jumpPressed);
+            cameraTransform =
+                Camera.main.transform;
+        }
+    }
+
+    public void MovePlayer(
+        Vector2 movementInput,
+        bool jumpPressed)
+    {
+        HandleJumpAndGravity(jumpPressed);
+
+        Vector3 moveDirection =
+            new Vector3(
+                movementInput.x,
+                0f,
+                movementInput.y
+            );
+
+        if (moveDirection.sqrMagnitude > 1f)
+        {
+            moveDirection.Normalize();
+        }
+
+        float inputAmount = Mathf.Clamp01(
+            Mathf.Abs(movementInput.x) +
+            Mathf.Abs(movementInput.y)
+        );
+
+        float currentSpeed;
+
+        if (inputAmount > 0.5f)
+        {
+            currentSpeed = runningSpeed;
         }
         else
         {
-            MovePlayerRpc(inputDirection, jumpPressed);
+            currentSpeed = walkingSpeed;
         }
+
+        Vector3 horizontalMovement =
+            moveDirection * currentSpeed;
+
+        Vector3 verticalMovement =
+            Vector3.up * verticalVelocity;
+
+        Vector3 finalMovement =
+            horizontalMovement + verticalMovement;
+
+        characterController.Move(
+            finalMovement * Time.deltaTime
+        );
+
+        HandleRotation(moveDirection);
     }
 
-    [Rpc(SendTo.Server)]
-    private void MovePlayerRpc(
-        Vector2 movementInput,
-        bool jumpPressed
-    )
-    {
-        MovePlayer(movementInput, jumpPressed);
-    }
-
-    private void MovePlayer(
-        Vector2 movementInput,
-        bool jumpPressed
-    )
+    private void HandleJumpAndGravity(
+        bool jumpPressed)
     {
         if (characterController.isGrounded)
         {
-            if (verticalVelocity < 0)
+            if (verticalVelocity < 0f)
             {
-                verticalVelocity = groundedGravity;
+                verticalVelocity =
+                    groundedGravity;
             }
-
 
             if (jumpPressed)
             {
-                verticalVelocity = jumpForce;
+                verticalVelocity =
+                    jumpForce;
             }
         }
         else
         {
-            verticalVelocity += gravity * Time.deltaTime;
+            verticalVelocity +=
+                gravity * Time.deltaTime;
+        }
+    }
+
+    private void HandleRotation(
+        Vector3 moveDirection)
+    {
+        if (moveDirection.sqrMagnitude <= 0.001f)
+        {
+            return;
         }
 
-        Vector3 moveDirection = new Vector3(movementInput.x, 0, movementInput.y).normalized;
-        Vector3 horizontalMovement = moveDirection * moveSpeed;
-        Vector3 verticalMovement = Vector3.up * verticalVelocity;
-        Vector3 finalMovement = horizontalMovement + verticalMovement;
-        characterController.Move(finalMovement * Time.deltaTime);
+        Quaternion newRotation =
+            Quaternion.LookRotation(
+                moveDirection
+            );
+
+        transform.rotation =
+            Quaternion.Slerp(
+                transform.rotation,
+                newRotation,
+                rotationSpeed * Time.deltaTime
+            );
     }
 }
