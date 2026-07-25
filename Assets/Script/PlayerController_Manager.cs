@@ -65,7 +65,6 @@ public class PlayerController_Manager : NetworkBehaviour
                 verticalVelocity = groundedGravity;
             }
 
-
             if (jumpPressed)
             {
                 verticalVelocity = jumpForce;
@@ -76,10 +75,24 @@ public class PlayerController_Manager : NetworkBehaviour
             verticalVelocity += gravity * Time.deltaTime;
         }
 
-        Vector3 moveDirection = new Vector3(movementInput.x, 0, movementInput.y).normalized;
-        Vector3 horizontalMovement = moveDirection * moveSpeed;
-        Vector3 verticalMovement = Vector3.up * verticalVelocity;
-        Vector3 finalMovement = horizontalMovement + verticalMovement;
-        characterController.Move(finalMovement * Time.deltaTime);
+        Vector3 moveDirection =
+            new Vector3(
+                movementInput.x,
+                0,
+                movementInput.y
+            ).normalized;
+
+        Vector3 horizontalMovement =
+            moveDirection * moveSpeed;
+
+        Vector3 verticalMovement =
+            Vector3.up * verticalVelocity;
+
+        Vector3 finalMovement =
+            horizontalMovement + verticalMovement;
+
+        characterController.Move(
+            finalMovement * Time.deltaTime
+        );
     }
 }
